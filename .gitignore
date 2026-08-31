@@ -12,3 +12,8 @@ out
 build
 .vscode
 bin
+
+# Local dev run config (see HOW_TO_RUN.md) — holds a throwaway password, keep local
+/run-local.xml
+/run-pg.xml
+/cookies.txt

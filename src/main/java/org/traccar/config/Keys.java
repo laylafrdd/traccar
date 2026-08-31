@@ -2284,4 +2284,16 @@ public final class Keys {
             "broadcast.secondary",
             List.of(KeyType.CONFIG));
 
+    public static final ConfigKey<String> TRACKER_PROXY_BASE_URL = new StringConfigKey(
+            "tracker.proxy.baseUrl",
+            List.of(KeyType.CONFIG));
+
+    public static final ConfigKey<String> TRACKER_PROXY_USERNAME = new StringConfigKey(
+            "tracker.proxy.username",
+            List.of(KeyType.CONFIG));
+
+    public static final ConfigKey<String> TRACKER_PROXY_PASSWORD = new StringConfigKey(
+            "tracker.proxy.password",
+            List.of(KeyType.CONFIG));
+
 }

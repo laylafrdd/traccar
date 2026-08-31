@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-7.0">
+
+  <changeSet author="pst" id="changelog-7.0-tasks">
+
+    <!--
+      Skip (mark as already-run) on databases where tc_tasks was created out-of-band
+      (e.g. PST's existing production DB, which had the tables hand-created). On a fresh
+      database the table is absent, so the createTable below runs normally.
+      IMPORTANT: if this is MARK_RAN'd, verify the pre-existing tc_tasks / tc_user_task
+      columns match this definition — the app maps the Task model to these columns.
+    -->
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="tc_tasks" />
+      </not>
+    </preConditions>
+
+    <createTable tableName="tc_tasks">
+      <column name="id" type="INT" autoIncrement="true">
+        <constraints primaryKey="true" />
+      </column>
+      <column name="name" type="VARCHAR(128)">
+        <constraints nullable="false" />
+      </column>
+      <column name="deviceid" type="INT" />
+      <column name="waypoints" type="VARCHAR(4000)" />
+      <column name="waypointstatus" type="VARCHAR(4000)" />
+      <column name="status" type="VARCHAR(128)">
+        <constraints nullable="false" />
+      </column>
+      <column name="createdby" type="INT" />
+      <column name="createdat" type="BIGINT" />
+      <column name="completedat" type="BIGINT" />
+      <column name="reachradius" type="DOUBLE" defaultValueNumeric="100.0">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="tc_tasks" baseColumnNames="deviceid"
+        constraintName="fk_tasks_deviceid" referencedTableName="tc_devices"
+        referencedColumnNames="id" onDelete="CASCADE" />
+
+    <createTable tableName="tc_user_task">
+      <column name="userid" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="taskid" type="INT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="tc_user_task" baseColumnNames="userid"
+        constraintName="fk_user_task_userid" referencedTableName="tc_users"
+        referencedColumnNames="id" onDelete="CASCADE" />
+    <addForeignKeyConstraint baseTableName="tc_user_task" baseColumnNames="taskid"
+        constraintName="fk_user_task_taskid" referencedTableName="tc_tasks"
+        referencedColumnNames="id" onDelete="CASCADE" />
+
+  </changeSet>
+
+</databaseChangeLog>

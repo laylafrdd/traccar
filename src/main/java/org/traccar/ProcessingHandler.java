@@ -60,6 +60,8 @@ import org.traccar.handler.network.AcknowledgementHandler;
 import org.traccar.helper.PositionLogger;
 import org.traccar.model.Position;
 import org.traccar.session.cache.CacheManager;
+import org.traccar.storage.StorageException;
+import org.traccar.task.TaskProgressManager;
 
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -80,6 +82,7 @@ public class ProcessingHandler extends ChannelInboundHandlerAdapter implements B
     private final List<BasePositionHandler> positionHandlers;
     private final List<BaseEventHandler> eventHandlers;
     private final PostProcessHandler postProcessHandler;
+    private final TaskProgressManager taskProgressManager;
 
     private record QueuedPosition(ChannelHandlerContext ctx, Position position) {}
 
@@ -92,10 +95,12 @@ public class ProcessingHandler extends ChannelInboundHandlerAdapter implements B
     @Inject
     public ProcessingHandler(
             Injector injector, Config config,
-            CacheManager cacheManager, NotificationManager notificationManager, PositionLogger positionLogger) {
+            CacheManager cacheManager, NotificationManager notificationManager, PositionLogger positionLogger,
+            TaskProgressManager taskProgressManager) {
         this.cacheManager = cacheManager;
         this.notificationManager = notificationManager;
         this.positionLogger = positionLogger;
+        this.taskProgressManager = taskProgressManager;
         bufferingManager = new BufferingManager(config, this);
 
         positionHandlers = Stream.of(
@@ -174,6 +179,12 @@ public class ProcessingHandler extends ChannelInboundHandlerAdapter implements B
                         if (iterator.hasNext()) {
                             iterator.next().handlePosition(position, this);
                         } else {
+                            try {
+                                taskProgressManager.process(position);
+                            } catch (StorageException error) {
+                                org.slf4j.LoggerFactory.getLogger(ProcessingHandler.class)
+                                        .warn("Failed to process task progress", error);
+                            }
                             processEventHandlers(ctx, position);
                         }
                     } else {

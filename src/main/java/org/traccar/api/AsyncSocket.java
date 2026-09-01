@@ -27,6 +27,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.LogRecord;
 import org.traccar.model.Position;
+import org.traccar.model.Task;
 import org.traccar.session.ConnectionManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
@@ -45,6 +46,7 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
     private static final String KEY_POSITIONS = "positions";
     private static final String KEY_EVENTS = "events";
     private static final String KEY_LOGS = "logs";
+    private static final String KEY_TASKS = "tasks";
 
     private final ObjectMapper objectMapper;
     private final ConnectionManager connectionManager;
@@ -125,6 +127,11 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
         if (includeLogs) {
             sendData(Map.of(KEY_LOGS, List.of(record)));
         }
+    }
+
+    @Override
+    public void onUpdateTask(Task task) {
+        sendData(Map.of(KEY_TASKS, List.of(task)));
     }
 
     private void sendData(Map<String, Collection<?>> data) {

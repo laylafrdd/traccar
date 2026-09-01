@@ -30,6 +30,7 @@ import org.traccar.model.Device;
 import org.traccar.model.Event;
 import org.traccar.model.LogRecord;
 import org.traccar.model.Position;
+import org.traccar.model.Task;
 import org.traccar.model.User;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
@@ -329,6 +330,16 @@ public class ConnectionManager implements BroadcastInterface {
         }
     }
 
+    public synchronized void updateTask(Task task) {
+        for (long userId : userDevices.keySet()) {
+            if (userDevices.getOrDefault(userId, Set.of()).contains(task.getDeviceId())) {
+                for (UpdateListener listener : listeners.getOrDefault(userId, Set.of())) {
+                    listener.onUpdateTask(task);
+                }
+            }
+        }
+    }
+
     @Override
     public synchronized void updateEvent(boolean local, long userId, Event event) {
         if (local) {
@@ -381,6 +392,7 @@ public class ConnectionManager implements BroadcastInterface {
         void onUpdatePosition(Position position);
         void onUpdateEvent(Event event);
         void onUpdateLog(LogRecord record);
+        void onUpdateTask(Task task);
     }
 
     public synchronized void addListener(long userId, UpdateListener listener) throws StorageException {

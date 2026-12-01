@@ -146,7 +146,7 @@ public class TrackerGpsServiceRealtimeTest {
     }
 
     @Test
-    void allNullFixTimeHigherIdWinsRegardlessOfOrder() throws Exception {
+    void allNullFixTimePicksFirstUpstreamElement() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
         when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
@@ -156,11 +156,11 @@ public class TrackerGpsServiceRealtimeTest {
         TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
 
         assertEquals(200, r.getHttpStatus());
-        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+        assertEquals("-7.000000", r.getBody().getData().get(0).getLatitude());
     }
 
     @Test
-    void allNullFixTimeReversedOrderStillPicksHigherId() throws Exception {
+    void allNullFixTimePicksFirstUpstreamElementRegardlessOfId() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
         when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(

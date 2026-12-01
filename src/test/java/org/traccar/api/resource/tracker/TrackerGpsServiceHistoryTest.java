@@ -64,7 +64,7 @@ public class TrackerGpsServiceHistoryTest {
                 posWithMeta(110.769000, -7.024000, "2026-06-01T02:00:00Z", true, java.util.Map.of()),
                 posWithMeta(110.766691, -7.020135, "2026-06-01T03:00:00Z", false, java.util.Map.of("motion", true))));
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
@@ -92,7 +92,7 @@ public class TrackerGpsServiceHistoryTest {
         }
         when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-08", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-08", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
@@ -115,7 +115,7 @@ public class TrackerGpsServiceHistoryTest {
         }
         when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
@@ -139,7 +139,7 @@ public class TrackerGpsServiceHistoryTest {
         }
         when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
@@ -148,12 +148,39 @@ public class TrackerGpsServiceHistoryTest {
     }
 
     @Test
+    void fetchHistoryFiltersByPoiRadius() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of(
+                posWithMeta(0.0, 0.0, "2026-06-01T01:00:00Z", true, java.util.Map.of()),
+                posWithMeta(0.0, 0.02, "2026-06-01T02:00:00Z", true, java.util.Map.of())));
+
+        TrackerResult result = newService(client)
+                .fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", "0.0", "0.0", "500");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(1, history.getPoints().size());
+        assertEquals(1, history.getPath().getCoordinates().size());
+    }
+
+    @Test
+    void fetchHistoryInvalidPoiReturns400() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+
+        TrackerResult result = newService(client)
+                .fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, "100");
+
+        assertEquals(400, result.getHttpStatus());
+    }
+
+    @Test
     void fetchHistoryEmptyPositionsYieldsEmptyPoints() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
         when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of());
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
         assertEquals(0, history.getPoints().size());
@@ -168,7 +195,7 @@ public class TrackerGpsServiceHistoryTest {
                 posWithMeta(110.771138, -7.027128, "2026-06-01T01:00:00Z", true, java.util.Map.of()),
                 posWithMeta(110.769000, -7.024000, "2026-06-01T02:00:00Z", true, java.util.Map.of())));
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
@@ -191,7 +218,7 @@ public class TrackerGpsServiceHistoryTest {
                 pos(110.769000, -7.024000),
                 pos(110.766691, -7.020135)));
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistoryResponse body = (TrackerHistoryResponse) result.getBody();
@@ -206,7 +233,7 @@ public class TrackerGpsServiceHistoryTest {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of());
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(404, result.getHttpStatus());
     }
@@ -217,7 +244,7 @@ public class TrackerGpsServiceHistoryTest {
         when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
         when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of());
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "", "", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "", "", "1.2.3.4", null, null, null);
 
         assertEquals(200, result.getHttpStatus());
         TrackerHistoryResponse body = (TrackerHistoryResponse) result.getBody();
@@ -229,7 +256,7 @@ public class TrackerGpsServiceHistoryTest {
     void fetchHistoryStartAfterEndReturns400() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-02", "2026-06-01", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-02", "2026-06-01", "1.2.3.4", null, null, null);
 
         assertEquals(400, result.getHttpStatus());
         verify(client, never()).findDevicesByUniqueId(any(), any());
@@ -239,7 +266,7 @@ public class TrackerGpsServiceHistoryTest {
     void fetchHistoryRangeTooWideReturns400() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-15", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-15", "1.2.3.4", null, null, null);
 
         assertEquals(400, result.getHttpStatus());
         verify(client, never()).findDevicesByUniqueId(any(), any());
@@ -250,7 +277,7 @@ public class TrackerGpsServiceHistoryTest {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(IMEI, AUTH)).thenThrow(new TraccarApiException("down", 502));
 
-        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(502, result.getHttpStatus());
     }
@@ -259,7 +286,7 @@ public class TrackerGpsServiceHistoryTest {
     void fetchHistoryMissingAuthReturns401() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
 
-        TrackerResult result = newService(client).fetchHistory("", IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+        TrackerResult result = newService(client).fetchHistory("", IMEI, "2026-06-01", "2026-06-02", "1.2.3.4", null, null, null);
 
         assertEquals(401, result.getHttpStatus());
         verify(client, never()).findDevicesByUniqueId(any(), any());

@@ -64,12 +64,16 @@ public class TrackerGpsResource {
             @PathParam("gpsId") String gpsId,
             @QueryParam("start_dt") String startDt,
             @QueryParam("end_dt") String endDt,
+            @QueryParam("poi_lat") String poiLat,
+            @QueryParam("poi_long") String poiLong,
+            @QueryParam("poi_radius") String poiRadius,
             @HeaderParam("Authorization") String authorization,
             @HeaderParam("X-Forwarded-For") String forwardedFor,
             @HeaderParam("X-Real-IP") String realIp) {
         String clientKey = realIp != null ? realIp
                 : (forwardedFor != null ? forwardedFor.split(",")[0].trim() : "anonymous");
-        TrackerGpsService.TrackerResult result = service.fetchHistory(authorization, gpsId, startDt, endDt, clientKey);
+        TrackerGpsService.TrackerResult result = service.fetchHistory(
+                authorization, gpsId, startDt, endDt, clientKey, poiLat, poiLong, poiRadius);
         return TrackerHttpSupport.buildResponse(
                 result.getHttpStatus(), result.getBody(), result.getRateDecision(), service);
     }

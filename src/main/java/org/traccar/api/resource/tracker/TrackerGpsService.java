@@ -169,13 +169,20 @@ public class TrackerGpsService {
     }
 
     public TrackerResult fetchHistory(
-            String authorization, String imei, String startDt, String endDt, String clientKey) {
+            String authorization, String imei, String startDt, String endDt, String clientKey,
+            String poiLat, String poiLong, String poiRadius) {
         if (isBlank(authorization)) {
             return TrackerResult.error(401, "Autentikasi diperlukan");
         }
         if (imei == null || imei.trim().isEmpty()) {
             return TrackerResult.error(400, "Parameter 'gps_id' wajib diisi");
         }
+
+        PoiResolution poi = resolvePoi(poiLat, poiLong, poiRadius);
+        if (poi.getError() != null) {
+            return TrackerResult.error(400, poi.getError());
+        }
+        PoiFilter poiFilter = poi.getFilter();
 
         RateLimitDecision rateDecision = checkRateLimit(clientKey);
         if (!rateDecision.isAllowed()) {
@@ -218,6 +225,9 @@ public class TrackerGpsService {
             long deviceId = devices.get(0).getId();
             List<TraccarPositionDto> positions =
                     traccarApiClient.findPositions(deviceId, fromIso, toIso, authorization);
+            if (poiFilter != null) {
+                positions = filterByRadius(positions, poiFilter);
+            }
 
             TrackerHistory history = buildHistory(positions, imeiTrimmed, devices.get(0).getName());
             return TrackerResult.ok(
@@ -308,7 +318,7 @@ public class TrackerGpsService {
             return candidate.getId() >= current.getId();
         }
         if (candidateTime == null && currentTime == null) {
-            return candidate.getId() >= current.getId();
+            return false;
         }
         return candidateTime != null;
     }

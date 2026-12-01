@@ -1,9 +1,10 @@
 package org.traccar.api.resource.tracker;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
-@JsonPropertyOrder({"device_name", "gps_valid", "tracker_battery", "is_parking"})
+@JsonPropertyOrder({"device_name", "gps_valid", "tracker_battery", "is_parking", "poi_distance", "poi_inside"})
 public class TrackerGpsAttributes {
 
     @JsonProperty("device_name")
@@ -14,6 +15,12 @@ public class TrackerGpsAttributes {
     private Integer trackerBattery;
     @JsonProperty("is_parking")
     private boolean parking;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("poi_distance")
+    private Integer poiDistance;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("poi_inside")
+    private Boolean poiInside;
 
     @JsonProperty("device_name")
     public String getDeviceName() {
@@ -49,5 +56,23 @@ public class TrackerGpsAttributes {
 
     public void setParking(boolean parking) {
         this.parking = parking;
+    }
+
+    @JsonProperty("poi_distance")
+    public Integer getPoiDistance() {
+        return poiDistance;
+    }
+
+    public void setPoiDistance(Integer poiDistance) {
+        this.poiDistance = poiDistance;
+    }
+
+    @JsonProperty("poi_inside")
+    public Boolean getPoiInside() {
+        return poiInside;
+    }
+
+    public void setPoiInside(Boolean poiInside) {
+        this.poiInside = poiInside;
     }
 }

@@ -56,4 +56,28 @@ public class TrackerGpsAttributesTest {
         assertTrue(json.contains("\"is_parking\":true"), json); // motion=false -> parking
         assertTrue(json.contains("\"tracker_battery\":null"), json);
     }
+
+    @Test
+    void poiFieldsOmittedWhenNotSet() throws Exception {
+        TraccarPositionDto p = pos(true, 0.0, Map.of());
+        TrackerGpsPosition out = TrackerPositionTransformer.transform(p, "IMEI-1", "Truk 1");
+
+        String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(out.getAttributes());
+
+        assertTrue(json.indexOf("poi_distance") < 0, json);
+        assertTrue(json.indexOf("poi_inside") < 0, json);
+    }
+
+    @Test
+    void poiFieldsSerializedWhenSet() throws Exception {
+        TraccarPositionDto p = pos(true, 0.0, Map.of());
+        TrackerGpsPosition out = TrackerPositionTransformer.transform(p, "IMEI-1", "Truk 1");
+        out.getAttributes().setPoiDistance(500);
+        out.getAttributes().setPoiInside(false);
+
+        String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(out.getAttributes());
+
+        assertTrue(json.contains("\"poi_distance\":500"), json);
+        assertTrue(json.contains("\"poi_inside\":false"), json);
+    }
 }

@@ -78,11 +78,32 @@ public class TrackerGpsServicePoiFilterTest {
     }
 
     @Test
-    void radiusWithoutCenterIsIgnored() throws Exception {
+    void radiusWithoutCenterReturns400() throws Exception {
         TrackerGpsService svc = newService(clientWithThreePoints());
-        TrackerGpsResult r = svc.fetch(AUTH, IMEI, START, END, false,null, null, "100", "1.2.3.4");
-        assertEquals(200, r.getHttpStatus());
-        assertEquals(3, dataSize(r));
+        TrackerGpsResult r = svc.fetch(AUTH, IMEI, START, END, false, null, null, "100", "1.2.3.4");
+        assertEquals(400, r.getHttpStatus());
+    }
+
+    @Test
+    void nanCoordinateReturns400() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH)))
+                .thenReturn(List.of(device(7)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH)))
+                .thenReturn(List.of(pos(0.0, 0.0)));
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, START, END, false, "NaN", "0.0", null, "1.2.3.4");
+        assertEquals(400, r.getHttpStatus());
+    }
+
+    @Test
+    void infiniteRadiusReturns400() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH)))
+                .thenReturn(List.of(device(7)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH)))
+                .thenReturn(List.of(pos(0.0, 0.0)));
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, START, END, false, "0.0", "0.0", "Infinity", "1.2.3.4");
+        assertEquals(400, r.getHttpStatus());
     }
 
     @Test

@@ -265,11 +265,15 @@ public class TrackerGpsService {
     private PoiResolution resolvePoi(String poiLat, String poiLong, String poiRadius) {
         boolean hasLat = poiLat != null && !poiLat.trim().isEmpty();
         boolean hasLong = poiLong != null && !poiLong.trim().isEmpty();
-        if (!hasLat && !hasLong) {
+        boolean hasRadius = poiRadius != null && !poiRadius.trim().isEmpty();
+        if (!hasLat && !hasLong && !hasRadius) {
             return PoiResolution.none();
         }
         if (hasLat != hasLong) {
             return PoiResolution.invalid("Parameter 'poi_lat' dan 'poi_long' harus diisi keduanya");
+        }
+        if (!hasLat && hasRadius) {
+            return PoiResolution.invalid("Parameter 'poi_radius' memerlukan 'poi_lat' dan 'poi_long'");
         }
         double lat;
         double lon;
@@ -279,17 +283,18 @@ public class TrackerGpsService {
         } catch (NumberFormatException e) {
             return PoiResolution.invalid("Koordinat POI ('poi_lat'/'poi_long') tidak valid");
         }
-        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        if (!Double.isFinite(lat) || lat < -90 || lat > 90
+                || !Double.isFinite(lon) || lon < -180 || lon > 180) {
             return PoiResolution.invalid("Koordinat POI ('poi_lat'/'poi_long') tidak valid");
         }
         double radius = DEFAULT_POI_RADIUS_METERS;
-        if (poiRadius != null && !poiRadius.trim().isEmpty()) {
+        if (hasRadius) {
             try {
                 radius = Double.parseDouble(poiRadius.trim());
             } catch (NumberFormatException e) {
                 return PoiResolution.invalid("Parameter 'poi_radius' harus berupa angka lebih besar dari 0");
             }
-            if (radius <= 0) {
+            if (!Double.isFinite(radius) || radius <= 0) {
                 return PoiResolution.invalid("Parameter 'poi_radius' harus berupa angka lebih besar dari 0");
             }
         }

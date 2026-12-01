@@ -4,8 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"path", "start_point", "end_point"})
+@JsonPropertyOrder({"path", "start_point", "end_point", "points"})
 public class TrackerHistory {
 
     private GeoLineString path;
@@ -15,6 +18,8 @@ public class TrackerHistory {
 
     @JsonProperty("end_point")
     private GeoPoint endPoint;
+
+    private List<TrackerHistoryPoint> points = new ArrayList<>();
 
     public GeoLineString getPath() {
         return path;
@@ -38,5 +43,13 @@ public class TrackerHistory {
 
     public void setEndPoint(GeoPoint endPoint) {
         this.endPoint = endPoint;
+    }
+
+    public List<TrackerHistoryPoint> getPoints() {
+        return points;
+    }
+
+    public void setPoints(List<TrackerHistoryPoint> points) {
+        this.points = points != null ? points : new ArrayList<>();
     }
 }

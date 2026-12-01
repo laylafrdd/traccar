@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -36,6 +38,101 @@ public class TrackerGpsServiceHistoryTest {
         p.setLongitude(lon);
         p.setLatitude(lat);
         return p;
+    }
+
+    private TraccarDeviceDto namedDevice(long id) {
+        TraccarDeviceDto d = device(id);
+        d.setName("Armada 7");
+        return d;
+    }
+
+    private TraccarPositionDto posWithMeta(
+            double lon, double lat, String fixTime, boolean valid, java.util.Map<String, Object> attrs) {
+        TraccarPositionDto p = pos(lon, lat);
+        p.setFixTime(fixTime);
+        p.setValid(valid);
+        p.setAttributes(attrs);
+        return p;
+    }
+
+    @Test
+    void fetchHistoryBuildsPointsMatchingPath() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(namedDevice(7L)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of(
+                posWithMeta(110.771138, -7.027128, "2026-06-01T01:00:00Z", true, java.util.Map.of("batteryLevel", 80)),
+                posWithMeta(110.769000, -7.024000, "2026-06-01T02:00:00Z", true, java.util.Map.of()),
+                posWithMeta(110.766691, -7.020135, "2026-06-01T03:00:00Z", false, java.util.Map.of("motion", true))));
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(3, history.getPoints().size());
+        assertEquals(3, history.getPath().getCoordinates().size());
+        TrackerHistoryPoint first = history.getPoints().get(0);
+        assertEquals("2026-06-01 08:00:00+07:00", first.getTime());
+        assertEquals("-7.027128", first.getLatitude());
+        assertEquals("110.771138", first.getLongitude());
+        assertEquals("Armada 7", first.getAttributes().getDeviceName());
+        assertEquals(Integer.valueOf(80), first.getAttributes().getTrackerBattery());
+        assertTrue(first.getAttributes().isGpsValid());
+        TrackerHistoryPoint last = history.getPoints().get(2);
+        assertFalse(last.getAttributes().isParking());
+    }
+
+    @Test
+    void fetchHistoryLargePositionCountIsHandled() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        List<TraccarPositionDto> positions = new java.util.ArrayList<>();
+        for (int i = 0; i < 5000; i++) {
+            positions.add(posWithMeta(110.0 + i * 0.00001, -7.0 + i * 0.00001,
+                    String.format("2026-06-01T%02d:%02d:00Z", i / 60 % 24, i % 60), true, java.util.Map.of()));
+        }
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-08", "1.2.3.4");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(5000, history.getPoints().size());
+        assertEquals(5000, history.getPath().getCoordinates().size());
+    }
+
+    @Test
+    void fetchHistoryEmptyPositionsYieldsEmptyPoints() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of());
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(0, history.getPoints().size());
+    }
+
+    @Test
+    void fetchHistoryOutOfOrderUpstreamStillChronological() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(List.of(
+                posWithMeta(110.766691, -7.020135, "2026-06-01T03:00:00Z", true, java.util.Map.of()),
+                posWithMeta(110.771138, -7.027128, "2026-06-01T01:00:00Z", true, java.util.Map.of()),
+                posWithMeta(110.769000, -7.024000, "2026-06-01T02:00:00Z", true, java.util.Map.of())));
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals("2026-06-01 08:00:00+07:00", history.getPoints().get(0).getTime());
+        assertEquals("2026-06-01 10:00:00+07:00", history.getPoints().get(2).getTime());
+        assertEquals(new BigDecimal("-7.027128"), history.getPath().getCoordinates().get(0)[1]);
+        assertEquals(new BigDecimal("-7.020135"), history.getPath().getCoordinates().get(2)[1]);
+        assertEquals(new BigDecimal("-7.027128"), history.getStartPoint().getCoordinates()[1]);
+        assertEquals(new BigDecimal("-7.020135"), history.getEndPoint().getCoordinates()[1]);
+        assertEquals("-7.027128", history.getPoints().get(0).getLatitude());
+        assertEquals("-7.020135", history.getPoints().get(2).getLatitude());
     }
 
     @Test

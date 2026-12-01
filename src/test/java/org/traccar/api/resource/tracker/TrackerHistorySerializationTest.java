@@ -36,7 +36,7 @@ public class TrackerHistorySerializationTest {
     }
 
     @Test
-    void emptyPathOmitsPoints() throws Exception {
+    void pointsAppearAfterGeometryAndEmptyPointsSerializeAsArray() throws Exception {
         TrackerHistory history = new TrackerHistory();
         history.setPath(new GeoLineString(List.of()));
 
@@ -44,6 +44,7 @@ public class TrackerHistorySerializationTest {
                 TrackerHistoryResponse.success("m", history));
 
         assertTrue(json.contains("\"coordinates\":[]"), json);
+        assertTrue(json.contains("\"points\":[]"), json);
         assertTrue(json.indexOf("start_point") < 0, json);
         assertTrue(json.indexOf("end_point") < 0, json);
     }

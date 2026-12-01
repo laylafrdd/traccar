@@ -219,7 +219,7 @@ public class TrackerGpsService {
             List<TraccarPositionDto> positions =
                     traccarApiClient.findPositions(deviceId, fromIso, toIso, authorization);
 
-            TrackerHistory history = buildHistory(positions);
+            TrackerHistory history = buildHistory(positions, imeiTrimmed, devices.get(0).getName());
             return TrackerResult.ok(
                     TrackerHistoryResponse.success("Data riwayat rute GPS berhasil diambil", history),
                     rateDecision);
@@ -233,10 +233,28 @@ public class TrackerGpsService {
         }
     }
 
-    private TrackerHistory buildHistory(List<TraccarPositionDto> positions) {
-        List<BigDecimal[]> coordinates = new ArrayList<>(positions.size());
-        for (TraccarPositionDto position : positions) {
+    private TrackerHistory buildHistory(
+            List<TraccarPositionDto> positions, String imei, String deviceName) {
+        List<TraccarPositionDto> sorted = new ArrayList<>(positions);
+        sorted.sort((a, b) -> {
+            Instant ta = parseFixTime(a.getFixTime());
+            Instant tb = parseFixTime(b.getFixTime());
+            if (ta != null && tb != null && !ta.equals(tb)) {
+                return ta.compareTo(tb);
+            }
+            return Long.compare(a.getId(), b.getId());
+        });
+        List<BigDecimal[]> coordinates = new ArrayList<>(sorted.size());
+        List<TrackerHistoryPoint> points = new ArrayList<>(sorted.size());
+        for (TraccarPositionDto position : sorted) {
             coordinates.add(new BigDecimal[]{coord(position.getLongitude()), coord(position.getLatitude())});
+            TrackerGpsPosition transformed = TrackerPositionTransformer.transform(position, imei, deviceName);
+            TrackerHistoryPoint point = new TrackerHistoryPoint();
+            point.setTime(transformed.getTime());
+            point.setLatitude(transformed.getLatitude());
+            point.setLongitude(transformed.getLongitude());
+            point.setAttributes(transformed.getAttributes());
+            points.add(point);
         }
         TrackerHistory history = new TrackerHistory();
         history.setPath(new GeoLineString(coordinates));
@@ -244,6 +262,7 @@ public class TrackerGpsService {
             history.setStartPoint(new GeoPoint(coordinates.get(0)));
             history.setEndPoint(new GeoPoint(coordinates.get(coordinates.size() - 1)));
         }
+        history.setPoints(points);
         return history;
     }
 

@@ -239,8 +239,14 @@ public class TrackerGpsService {
         sorted.sort((a, b) -> {
             Instant ta = parseFixTime(a.getFixTime());
             Instant tb = parseFixTime(b.getFixTime());
-            if (ta != null && tb != null && !ta.equals(tb)) {
-                return ta.compareTo(tb);
+            if ((ta == null) != (tb == null)) {
+                return ta == null ? -1 : 1;
+            }
+            if (ta != null) {
+                int byTime = ta.compareTo(tb);
+                if (byTime != 0) {
+                    return byTime;
+                }
             }
             return Long.compare(a.getId(), b.getId());
         });
@@ -311,12 +317,13 @@ public class TrackerGpsService {
         if (fixTime == null || fixTime.trim().isEmpty()) {
             return null;
         }
+        String value = fixTime.trim();
         try {
-            return Instant.parse(fixTime);
+            return Instant.parse(value);
         } catch (Exception ignored) {
         }
         try {
-            return OffsetDateTime.parse(fixTime).toInstant();
+            return OffsetDateTime.parse(value).toInstant();
         } catch (Exception ignored) {
         }
         return null;
@@ -351,6 +358,7 @@ public class TrackerGpsService {
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
                 * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        a = Math.min(1.0, a);
         return EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
@@ -440,7 +448,7 @@ public class TrackerGpsService {
         List<String> result = new ArrayList<>();
         for (String token : gpsIds.split(",")) {
             String trimmed = token.trim();
-            if (!trimmed.isEmpty()) {
+            if (!trimmed.isEmpty() && !result.contains(trimmed)) {
                 result.add(trimmed);
             }
         }

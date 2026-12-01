@@ -101,6 +101,53 @@ public class TrackerGpsServiceHistoryTest {
     }
 
     @Test
+    void fetchHistoryNullFixTimeRowDoesNotThrowAndSortsFirst() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        List<TraccarPositionDto> positions = new java.util.ArrayList<>();
+        for (int i = 1; i <= 33; i++) {
+            String fixTime = i == 12 ? null
+                    : String.format("2026-06-01T%02d:%02d:00Z", i / 60, i % 60);
+            TraccarPositionDto p = posWithMeta(
+                    110.0 + i * 0.0001, -7.0 + i * 0.0001, fixTime, true, java.util.Map.of());
+            p.setId(i);
+            positions.add(p);
+        }
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(33, history.getPoints().size());
+        assertEquals("110.001200", history.getPoints().get(0).getLongitude());
+        assertEquals(new BigDecimal("110.003300"), history.getEndPoint().getCoordinates()[0]);
+    }
+
+    @Test
+    void fetchHistoryMalformedFixTimeRowDoesNotThrow() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));
+        List<TraccarPositionDto> positions = new java.util.ArrayList<>();
+        for (int i = 1; i <= 40; i++) {
+            String fixTime = i == 20 ? "not-a-date"
+                    : String.format("2026-06-01T%02d:%02d:00Z", i / 60, i % 60);
+            TraccarPositionDto p = posWithMeta(
+                    110.0 + i * 0.0001, -7.0 + i * 0.0001, fixTime, true, java.util.Map.of());
+            p.setId(i);
+            positions.add(p);
+        }
+        when(client.findPositions(eq(7L), any(), any(), eq(AUTH))).thenReturn(positions);
+
+        TrackerResult result = newService(client).fetchHistory(AUTH, IMEI, "2026-06-01", "2026-06-02", "1.2.3.4");
+
+        assertEquals(200, result.getHttpStatus());
+        TrackerHistory history = ((TrackerHistoryResponse) result.getBody()).getData();
+        assertEquals(40, history.getPoints().size());
+        assertEquals("110.002000", history.getPoints().get(0).getLongitude());
+    }
+
+    @Test
     void fetchHistoryEmptyPositionsYieldsEmptyPoints() throws Exception {
         TraccarApiClient client = mock(TraccarApiClient.class);
         when(client.findDevicesByUniqueId(IMEI, AUTH)).thenReturn(List.of(device(7L)));

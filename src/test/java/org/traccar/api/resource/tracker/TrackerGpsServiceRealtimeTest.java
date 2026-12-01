@@ -6,6 +6,7 @@ import org.traccar.api.resource.tracker.TrackerGpsService.TrackerGpsResult;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -193,5 +194,23 @@ public class TrackerGpsServiceRealtimeTest {
         TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
 
         assertEquals(404, r.getHttpStatus());
+    }
+
+    @Test
+    void requiredAttributesPresentOnRealtimePosition() throws Exception {
+        TraccarPositionDto p = posWithTime(10, -7.0, 110.0, "2026-06-01T03:00:00Z");
+        p.setValid(true);
+        p.setAttributes(java.util.Map.of("batteryLevel", 80, "motion", false));
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(p));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        TrackerGpsAttributes a = r.getBody().getData().get(0).getAttributes();
+        assertEquals("Truk 1", a.getDeviceName());
+        assertTrue(a.isGpsValid());
+        assertEquals(Integer.valueOf(80), a.getTrackerBattery());
+        assertTrue(a.isParking());
     }
 }

@@ -84,4 +84,11 @@ public class TrackerGpsServiceRealtimeGetAllTest {
 
         assertEquals(404, r.getHttpStatus());
     }
+
+    @Test
+    void realtimeRangeModeStillValidatesDates() {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        TrackerGpsResult r = newService(client).fetch(AUTH, "IMEI-A", null, null, false, null, null, null, "1.2.3.4");
+        assertEquals(400, r.getHttpStatus());
+    }
 }

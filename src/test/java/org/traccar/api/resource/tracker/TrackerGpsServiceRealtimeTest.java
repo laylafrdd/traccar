@@ -91,4 +91,107 @@ public class TrackerGpsServiceRealtimeTest {
         assertEquals(200, r.getHttpStatus());
         assertEquals(2, r.getBody().getData().size());
     }
+
+    private TraccarPositionDto posWithTime(long id, double lat, double lon, String fixTime) {
+        TraccarPositionDto p = pos(lat, lon);
+        p.setId(id);
+        p.setFixTime(fixTime);
+        return p;
+    }
+
+    @Test
+    void multipleUpstreamPositionsReturnSingleLatest() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
+                posWithTime(10, -7.0, 110.0, "2026-06-01T01:00:00Z"),
+                posWithTime(11, -7.1, 110.1, "2026-06-01T03:00:00Z"),
+                posWithTime(12, -7.2, 110.2, "2026-06-01T02:00:00Z")));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals(200, r.getHttpStatus());
+        assertEquals(1, r.getBody().getData().size());
+        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+    }
+
+    @Test
+    void staleLatestStillReturned() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH)))
+                .thenReturn(List.of(posWithTime(10, -7.0, 110.0, "2020-01-01T00:00:00Z")));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals(200, r.getHttpStatus());
+        assertEquals(1, r.getBody().getData().size());
+        assertEquals("2020-01-01 07:00:00+07:00", r.getBody().getData().get(0).getTime());
+    }
+
+    @Test
+    void nullFixTimeSkippedWhenAlternativeExists() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
+                posWithTime(10, -7.0, 110.0, null),
+                posWithTime(11, -7.1, 110.1, "2026-06-01T03:00:00Z")));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals(200, r.getHttpStatus());
+        assertEquals(1, r.getBody().getData().size());
+        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+    }
+
+    @Test
+    void allNullFixTimeHigherIdWinsRegardlessOfOrder() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
+                posWithTime(10, -7.0, 110.0, null),
+                posWithTime(11, -7.1, 110.1, null)));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals(200, r.getHttpStatus());
+        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+    }
+
+    @Test
+    void allNullFixTimeReversedOrderStillPicksHigherId() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
+                posWithTime(11, -7.1, 110.1, null),
+                posWithTime(10, -7.0, 110.0, null)));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+    }
+
+    @Test
+    void equalFixTimeHigherIdWins() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of(
+                posWithTime(100, -7.0, 110.0, "2026-06-01T03:00:00Z"),
+                posWithTime(200, -7.1, 110.1, "2026-06-01T03:00:00Z")));
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals("-7.100000", r.getBody().getData().get(0).getLatitude());
+    }
+
+    @Test
+    void realtimeSingleDeviceWithoutPositionReturns404() throws Exception {
+        TraccarApiClient client = mock(TraccarApiClient.class);
+        when(client.findDevicesByUniqueId(eq(IMEI), eq(AUTH))).thenReturn(List.of(device(1, "Truk 1")));
+        when(client.findPositions(eq(1L), isNull(), isNull(), eq(AUTH))).thenReturn(List.of());
+
+        TrackerGpsResult r = newService(client).fetch(AUTH, IMEI, null, null, true, null, null, null, "1.2.3.4");
+
+        assertEquals(404, r.getHttpStatus());
+    }
 }

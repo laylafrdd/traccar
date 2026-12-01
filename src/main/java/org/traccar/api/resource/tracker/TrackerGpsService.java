@@ -11,6 +11,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -78,6 +79,7 @@ public class TrackerGpsService {
 
             List<TrackerGpsPosition> all = new ArrayList<>();
             List<String> missing = new ArrayList<>();
+            List<String> noPosition = new ArrayList<>();
 
             for (String imei : parseImeis(gpsIds)) {
                 List<TraccarDeviceDto> devices = traccarApiClient.findDevicesByUniqueId(imei, authorization);
@@ -90,15 +92,23 @@ public class TrackerGpsService {
                 List<TraccarPositionDto> positions = realtime
                         ? traccarApiClient.findPositions(deviceId, null, null, authorization)
                         : traccarApiClient.findPositions(deviceId, fromIso, toIso, authorization);
-                if (poiFilter != null) {
-                    positions = filterByRadius(positions, poiFilter);
+                if (realtime) {
+                    TraccarPositionDto latest = selectLatest(positions);
+                    if (latest == null) {
+                        noPosition.add(imei);
+                        continue;
+                    }
+                    all.addAll(TrackerPositionTransformer.transformAll(List.of(latest), imei, device.getName()));
+                } else {
+                    if (poiFilter != null) {
+                        positions = filterByRadius(positions, poiFilter);
+                    }
+                    all.addAll(TrackerPositionTransformer.transformAll(positions, imei, device.getName()));
                 }
-                all.addAll(TrackerPositionTransformer.transformAll(positions, imei, device.getName()));
             }
 
-            if (!missing.isEmpty() && all.isEmpty()) {
-                return TrackerGpsResult.error(404,
-                        "Device tidak ditemukan: " + String.join(", ", missing));
+            if (all.isEmpty() && (!missing.isEmpty() || !noPosition.isEmpty())) {
+                return TrackerGpsResult.error(404, buildNoDataMessage(missing, noPosition));
             }
 
             return TrackerGpsResult.ok(all, rateDecision);
@@ -251,6 +261,57 @@ public class TrackerGpsService {
             }
         }
         return result;
+    }
+
+    private TraccarPositionDto selectLatest(List<TraccarPositionDto> positions) {
+        TraccarPositionDto latest = null;
+        for (TraccarPositionDto candidate : positions) {
+            if (latest == null || isAfterCandidate(candidate, latest)) {
+                latest = candidate;
+            }
+        }
+        return latest;
+    }
+
+    private boolean isAfterCandidate(TraccarPositionDto candidate, TraccarPositionDto current) {
+        Instant candidateTime = parseFixTime(candidate.getFixTime());
+        Instant currentTime = parseFixTime(current.getFixTime());
+        if (candidateTime != null && currentTime != null) {
+            if (!candidateTime.equals(currentTime)) {
+                return candidateTime.isAfter(currentTime);
+            }
+            return candidate.getId() >= current.getId();
+        }
+        if (candidateTime == null && currentTime == null) {
+            return candidate.getId() >= current.getId();
+        }
+        return candidateTime != null;
+    }
+
+    private Instant parseFixTime(String fixTime) {
+        if (fixTime == null || fixTime.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Instant.parse(fixTime);
+        } catch (Exception ignored) {
+        }
+        try {
+            return OffsetDateTime.parse(fixTime).toInstant();
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private String buildNoDataMessage(List<String> missing, List<String> noPosition) {
+        if (missing.isEmpty()) {
+            return "Device belum memiliki data posisi: " + String.join(", ", noPosition);
+        }
+        if (noPosition.isEmpty()) {
+            return "Device tidak ditemukan: " + String.join(", ", missing);
+        }
+        return "Device tidak ditemukan: " + String.join(", ", missing)
+                + "; belum memiliki data posisi: " + String.join(", ", noPosition);
     }
 
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {

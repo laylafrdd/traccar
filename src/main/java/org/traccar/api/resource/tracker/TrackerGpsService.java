@@ -98,7 +98,7 @@ public class TrackerGpsService {
                         noPosition.add(imei);
                         continue;
                     }
-                    all.addAll(TrackerPositionTransformer.transformAll(List.of(latest), imei, device.getName()));
+                    all.add(transformRealtime(latest, imei, device.getName(), poiFilter));
                 } else {
                     if (poiFilter != null) {
                         positions = filterByRadius(positions, poiFilter);
@@ -312,6 +312,18 @@ public class TrackerGpsService {
         }
         return "Device tidak ditemukan: " + String.join(", ", missing)
                 + "; belum memiliki data posisi: " + String.join(", ", noPosition);
+    }
+
+    private TrackerGpsPosition transformRealtime(
+            TraccarPositionDto latest, String imei, String deviceName, PoiFilter poiFilter) {
+        TrackerGpsPosition transformed = TrackerPositionTransformer.transform(latest, imei, deviceName);
+        if (poiFilter != null) {
+            double rawDistance = haversineMeters(
+                    poiFilter.getLat(), poiFilter.getLon(), latest.getLatitude(), latest.getLongitude());
+            transformed.getAttributes().setPoiDistance((int) Math.round(rawDistance));
+            transformed.getAttributes().setPoiInside(rawDistance <= poiFilter.getRadius());
+        }
+        return transformed;
     }
 
     private double haversineMeters(double lat1, double lon1, double lat2, double lon2) {

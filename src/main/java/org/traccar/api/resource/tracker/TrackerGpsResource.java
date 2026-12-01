@@ -48,11 +48,14 @@ public class TrackerGpsResource {
             @QueryParam("start_dt") String startDt,
             @QueryParam("end_dt") String endDt,
             @QueryParam("is_realtime") String isRealtime,
+            @QueryParam("poi_lat") String poiLat,
+            @QueryParam("poi_long") String poiLong,
+            @QueryParam("poi_radius") String poiRadius,
             @HeaderParam("Authorization") String authorization,
             @HeaderParam("X-Forwarded-For") String forwardedFor,
             @HeaderParam("X-Real-IP") String realIp) {
         return handleTracking(authorization, gpsId, startDt, endDt, isRealtime,
-                null, null, null, forwardedFor, realIp);
+                poiLat, poiLong, poiRadius, forwardedFor, realIp);
     }
 
     @GET

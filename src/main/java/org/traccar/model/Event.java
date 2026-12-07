@@ -70,6 +70,11 @@ public class Event extends Message {
     public static final String TYPE_DRIVER_CHANGED = "driverChanged";
     public static final String TYPE_MEDIA = "media";
 
+    public static final String TYPE_TASK_STARTED = "taskStarted";
+    public static final String TYPE_TASK_WAYPOINT_REACHED = "taskWaypointReached";
+    public static final String TYPE_TASK_COMPLETED = "taskCompleted";
+    public static final String TYPE_TASK_CANCELLED = "taskCancelled";
+
     private Date eventTime;
 
     public Date getEventTime() {

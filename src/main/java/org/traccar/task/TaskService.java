@@ -2,10 +2,16 @@ package org.traccar.task;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.traccar.database.NotificationManager;
+import org.traccar.model.Event;
 import org.traccar.model.Permission;
 import org.traccar.model.Position;
 import org.traccar.model.Task;
@@ -30,16 +36,21 @@ import jakarta.inject.Singleton;
 @Singleton
 public class TaskService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TaskService.class);
+
     private static final int LOCK_COUNT = 64;
 
     private final Storage storage;
     private final ConnectionManager connectionManager;
+    private final NotificationManager notificationManager;
     private final Object[] locks = new Object[LOCK_COUNT];
 
     @Inject
-    public TaskService(Storage storage, ConnectionManager connectionManager) {
+    public TaskService(
+            Storage storage, ConnectionManager connectionManager, NotificationManager notificationManager) {
         this.storage = storage;
         this.connectionManager = connectionManager;
+        this.notificationManager = notificationManager;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new Object();
         }
@@ -96,8 +107,10 @@ public class TaskService {
     }
 
     public Task markWaypointReached(long id, int index) throws StorageException {
+        Task task;
+        List<Event> events;
         synchronized (lockFor(id)) {
-            Task task = read(id);
+            task = read(id);
             if (task == null) {
                 return null;
             }
@@ -109,12 +122,14 @@ public class TaskService {
             if (index != next || next == statuses.size()) {
                 throw new IllegalArgumentException("Waypoint is not the next unreached stop");
             }
-            reach(task, statuses, next, System.currentTimeMillis());
-            return task;
+            events = reach(task, statuses, next, System.currentTimeMillis(), null);
         }
+        raise(events, null);
+        return task;
     }
 
     public void applyPosition(long taskId, Position position) throws StorageException {
+        List<Event> events;
         synchronized (lockFor(taskId)) {
             Task task = read(taskId);
             if (task == null || !TaskStatus.IN_PROGRESS.name().equals(task.getStatus())
@@ -136,8 +151,9 @@ public class TaskService {
             }
             long reachedAt = position.getFixTime() != null
                     ? position.getFixTime().getTime() : System.currentTimeMillis();
-            reach(task, statuses, next, reachedAt);
+            events = reach(task, statuses, next, reachedAt, position);
         }
+        raise(events, position);
     }
 
     public Task edit(Task input) throws StorageException {
@@ -198,8 +214,9 @@ public class TaskService {
     }
 
     private Task transition(long id, TaskStatus target, boolean complete) throws StorageException {
+        Task task;
         synchronized (lockFor(id)) {
-            Task task = read(id);
+            task = read(id);
             if (task == null) {
                 return null;
             }
@@ -213,20 +230,68 @@ public class TaskService {
                 write(task, previous, "status");
             }
             publish(task);
-            return task;
         }
+        String type = switch (target) {
+            case IN_PROGRESS -> Event.TYPE_TASK_STARTED;
+            case COMPLETED -> Event.TYPE_TASK_COMPLETED;
+            default -> Event.TYPE_TASK_CANCELLED;
+        };
+        raise(List.of(event(type, task, null)), null);
+        return task;
     }
 
-    /** Marks stop {@code index} reached, completing the task on the last stop; caller holds the lock. */
-    private void reach(Task task, List<WaypointStatus> statuses, int index, long reachedAt) throws StorageException {
+    /**
+     * Marks stop {@code index} reached, completing the task on the last stop; caller holds the lock. Returns the
+     * events to raise once the lock is released.
+     */
+    private List<Event> reach(
+            Task task, List<WaypointStatus> statuses, int index, long reachedAt, Position position)
+            throws StorageException {
         statuses.set(index, new WaypointStatus(true, reachedAt));
         task.setWaypointStatus(TaskWaypoints.write(statuses));
-        if (index == statuses.size() - 1) {
+        boolean last = index == statuses.size() - 1;
+        if (last) {
             task.setStatus(TaskStatus.COMPLETED.name());
             task.setCompletedAt(reachedAt);
         }
         write(task, TaskStatus.IN_PROGRESS.name(), "waypointStatus", "status", "completedAt");
         publish(task);
+
+        List<Event> events = new ArrayList<>(2);
+        Event reached = event(Event.TYPE_TASK_WAYPOINT_REACHED, task, position);
+        reached.set("waypointNumber", index + 1);
+        String label = TaskWaypoints.canonicalize(TaskWaypoints.readWaypoints(task.getWaypoints())).get(index).label();
+        if (label != null) {
+            reached.set("waypointLabel", label);
+        }
+        events.add(reached);
+        if (last) {
+            events.add(event(Event.TYPE_TASK_COMPLETED, task, position));
+        }
+        return events;
+    }
+
+    private static Event event(String type, Task task, Position position) {
+        Event event = new Event(type, task.getDeviceId());
+        event.set("taskId", task.getId());
+        event.set("taskName", task.getName());
+        if (position != null) {
+            event.setPositionId(position.getId());
+        }
+        return event;
+    }
+
+    /** Hands events to notifications outside the lock; a failure here never undoes the state change. */
+    private void raise(List<Event> events, Position position) {
+        Map<Event, Position> map = new LinkedHashMap<>();
+        for (Event event : events) {
+            map.put(event, position);
+        }
+        try {
+            notificationManager.updateEvents(map);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to raise task events", e);
+        }
     }
 
     private static List<WaypointStatus> statuses(Task task) {

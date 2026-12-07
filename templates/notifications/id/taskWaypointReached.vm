@@ -1,0 +1,18 @@
+#set($subject = "$esc.html($device.name): titik tugas tercapai")
+#set($taskName = $event.getString('taskName'))
+#set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
+#set($stopNumber = $event.getInteger('waypointNumber'))
+#set($stopLabel = $event.getString('waypointLabel', "Titik $stopNumber"))
+#set($digest = "$device.name mencapai titik $stopLabel pada tugas $taskName pada $time")
+<!DOCTYPE html>
+<html>
+<body>
+Kendaraan: $esc.html($device.name)<br>
+Tugas: $esc.html($taskName)<br>
+Titik: $esc.html($stopLabel)<br>
+Waktu: $time<br>
+<a href="$webUrl/tasks">Buka tugas</a><br>
+<br>
+<a href="$webUrl/settings/notifications?token=$token">Berhenti berlangganan</a>
+</body>
+</html>

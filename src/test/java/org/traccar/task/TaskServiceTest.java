@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.traccar.database.NotificationManager;
 import org.traccar.model.Permission;
 import org.traccar.model.Position;
 import org.traccar.model.Task;
@@ -74,7 +75,7 @@ class TaskServiceTest {
     @BeforeEach
     void setUpService() {
         connectionManager = mock(ConnectionManager.class);
-        service = new TaskService(storage, connectionManager);
+        service = new TaskService(storage, connectionManager, mock(NotificationManager.class));
     }
 
     private static Map<String, Object> stop(double[] coordinates, String label) {
@@ -289,7 +290,7 @@ class TaskServiceTest {
     @Test
     void writesOnlyOwnColumnsGuardedByStatus() throws Exception {
         DatabaseStorage spyStorage = spy(storage);
-        TaskService spyService = new TaskService(spyStorage, connectionManager);
+        TaskService spyService = new TaskService(spyStorage, connectionManager, mock(NotificationManager.class));
         ArgumentCaptor<Request> captor = ArgumentCaptor.forClass(Request.class);
 
         long gpsId = insertTask(TaskStatus.IN_PROGRESS.name());

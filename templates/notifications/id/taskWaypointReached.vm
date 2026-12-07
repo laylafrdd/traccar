@@ -3,7 +3,7 @@
 #set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
 #set($stopNumber = $event.getInteger('waypointNumber'))
 #set($stopLabel = $event.getString('waypointLabel', "$stopNumber"))
-#set($digest = "$device.name mencapai titik $stopLabel pada tugas $taskName pada $time")
+#set($digest = "$device.name mencapai titik $stopLabel pada tugas $taskName")
 <!DOCTYPE html>
 <html>
 <body>

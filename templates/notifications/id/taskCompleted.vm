@@ -1,7 +1,7 @@
 #set($subject = "$esc.html($device.name): tugas selesai")
 #set($taskName = $event.getString('taskName'))
 #set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
-#set($digest = "Tugas $taskName oleh $device.name selesai pada $time")
+#set($digest = "Tugas $taskName oleh $device.name selesai")
 <!DOCTYPE html>
 <html>
 <body>

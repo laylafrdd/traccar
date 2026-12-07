@@ -80,6 +80,7 @@ class TaskNotificationTemplatesTest {
         assertTrue(rendered.body().contains("http://localhost/tasks"), rendered.body());
         assertFalse(rendered.body().contains("Truck <1>"), rendered.body());
         assertFalse(rendered.digest().contains("$"), rendered.digest());
+        assertFalse(rendered.digest().matches("(?s).*(at|pada) [0-9:\\-/ ,]+.*"), rendered.digest());
         if (Event.TYPE_TASK_WAYPOINT_REACHED.equals(type)) {
             assertTrue(rendered.digest().contains("Warehouse"), rendered.digest());
             assertTrue(rendered.body().contains("Warehouse"), rendered.body());

@@ -1,7 +1,7 @@
 #set($subject = "$esc.html($device.name): task started")
 #set($taskName = $event.getString('taskName'))
 #set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
-#set($digest = "Task $taskName started for $device.name at $time")
+#set($digest = "Task $taskName started for $device.name")
 <!DOCTYPE html>
 <html>
 <body>

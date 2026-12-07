@@ -1,7 +1,7 @@
 #set($subject = "$esc.html($device.name): task cancelled")
 #set($taskName = $event.getString('taskName'))
 #set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
-#set($digest = "Task $taskName for $device.name was cancelled at $time")
+#set($digest = "Task $taskName for $device.name was cancelled")
 <!DOCTYPE html>
 <html>
 <body>

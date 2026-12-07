@@ -2,6 +2,7 @@ package org.traccar.task;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.traccar.helper.DistanceCalculator;
 import org.traccar.model.Position;
@@ -37,7 +38,7 @@ public class TaskProgressManager {
 
     @jakarta.inject.Inject
     public TaskProgressManager(ObjectMapper objectMapper, Storage storage, ConnectionManager connectionManager) {
-        this(objectMapper, storage, connectionManager::updateTask);
+        this(objectMapper, storage, task -> connectionManager.updateTask(Set.of(), task));
     }
 
     public TaskProgressManager(ObjectMapper objectMapper, Storage storage, TaskUpdatePublisher publisher) {

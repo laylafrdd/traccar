@@ -44,6 +44,7 @@ import jakarta.inject.Singleton;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -330,12 +331,18 @@ public class ConnectionManager implements BroadcastInterface {
         }
     }
 
-    public synchronized void updateTask(Task task) {
-        for (long userId : userDevices.keySet()) {
-            if (userDevices.getOrDefault(userId, Set.of()).contains(task.getDeviceId())) {
-                for (UpdateListener listener : listeners.getOrDefault(userId, Set.of())) {
-                    listener.onUpdateTask(task);
-                }
+    public synchronized void updateTask(Collection<Long> userIds, Task task) {
+        for (long userId : userIds) {
+            for (UpdateListener listener : listeners.getOrDefault(userId, Set.of())) {
+                listener.onUpdateTask(task);
+            }
+        }
+    }
+
+    public synchronized void removeTask(Collection<Long> userIds, long taskId) {
+        for (long userId : userIds) {
+            for (UpdateListener listener : listeners.getOrDefault(userId, Set.of())) {
+                listener.onRemoveTask(taskId);
             }
         }
     }
@@ -393,6 +400,7 @@ public class ConnectionManager implements BroadcastInterface {
         void onUpdateEvent(Event event);
         void onUpdateLog(LogRecord record);
         void onUpdateTask(Task task);
+        void onRemoveTask(long taskId);
     }
 
     public synchronized void addListener(long userId, UpdateListener listener) throws StorageException {

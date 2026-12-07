@@ -28,7 +28,7 @@ import liquibase.resource.ResourceAccessor;
 /**
  * Fresh in-memory H2 database migrated with the real {@code schema/changelog-master.xml}.
  */
-final class TaskTestDatabase {
+public final class TaskTestDatabase {
 
     private static final String USER = "sa";
     private static final String PASSWORD = "";
@@ -36,7 +36,7 @@ final class TaskTestDatabase {
     private TaskTestDatabase() {
     }
 
-    static DataSource create() {
+    public static DataSource create() {
         String url = "jdbc:h2:mem:task_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
         migrate(url);
         JdbcDataSource dataSource = new JdbcDataSource();
@@ -66,11 +66,11 @@ final class TaskTestDatabase {
         migrate(((JdbcDataSource) dataSource).getURL());
     }
 
-    static DatabaseStorage storage(DataSource dataSource) {
+    public static DatabaseStorage storage(DataSource dataSource) {
         return new DatabaseStorage(new Config(), dataSource, new ObjectMapper());
     }
 
-    static long addDevice(Storage storage, String uniqueId) throws StorageException {
+    public static long addDevice(Storage storage, String uniqueId) throws StorageException {
         Device device = new Device();
         device.setName(uniqueId);
         device.setUniqueId(uniqueId);

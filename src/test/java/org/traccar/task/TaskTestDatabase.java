@@ -85,13 +85,12 @@ public final class TaskTestDatabase {
         return storage.addObject(user, new Request(new Columns.Exclude("id")));
     }
 
-    static String sql(DataSource dataSource, String statement) {
+    static void sql(DataSource dataSource, String statement) {
         try (var connection = dataSource.getConnection(); var jdbc = connection.createStatement()) {
             jdbc.execute(statement);
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
-        return null;
     }
 
 }

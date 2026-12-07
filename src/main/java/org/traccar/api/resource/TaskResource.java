@@ -18,7 +18,9 @@ package org.traccar.api.resource;
 import org.traccar.api.ExtendedObjectResource;
 import org.traccar.helper.LogAction;
 import org.traccar.model.Device;
+import org.traccar.model.ObjectOperation;
 import org.traccar.model.Task;
+import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.StorageException;
 import org.traccar.task.TaskService;
 
@@ -34,7 +36,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.List;
-import java.util.Set;
 
 @Path("tasks")
 @Produces(MediaType.APPLICATION_JSON)
@@ -43,6 +44,9 @@ public class TaskResource extends ExtendedObjectResource<Task> {
 
     @Inject
     private TaskService taskService;
+
+    @Inject
+    private CacheManager cacheManager;
 
     @Inject
     private LogAction actionLogger;
@@ -128,10 +132,13 @@ public class TaskResource extends ExtendedObjectResource<Task> {
 
     @Override
     public Response remove(long id) throws Exception {
-        Set<Long> userIds = taskService.findUserIds(id);
-        Response response = super.remove(id);
-        taskService.publishRemoval(id, userIds);
-        return response;
+        long userId = getUserId();
+        permissionsService.checkPermission(Task.class, userId, id);
+        permissionsService.checkEdit(userId, Task.class, false, false);
+        taskService.remove(id);
+        cacheManager.invalidateObject(true, Task.class, id, ObjectOperation.DELETE);
+        actionLogger.remove(request, userId, Task.class, id);
+        return Response.noContent().build();
     }
 
 }

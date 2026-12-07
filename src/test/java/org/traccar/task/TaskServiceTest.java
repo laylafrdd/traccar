@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -460,14 +461,39 @@ class TaskServiceTest {
     }
 
     @Test
-    void findUserIdsReturnsLinkedUsers() throws Exception {
+    void removeDeletesRowAndPublishesRemovalToLinkedUsers() throws Exception {
         long id = insertTask(TaskStatus.PENDING.name());
         storage.addPermission(new Permission(User.class, userB, Task.class, id));
 
-        assertEquals(Set.of(userA, userB), service.findUserIds(id));
+        service.remove(id);
 
-        service.publishRemoval(id, Set.of(userA));
-        verify(connectionManager).removeTask(Set.of(userA), id);
+        assertNull(load(id));
+        verify(connectionManager).removeTask(Set.of(userA, userB), id);
+    }
+
+    @Test
+    void lockedWritesAfterRemovePublishNothing() throws Exception {
+        long id = insertTask(TaskStatus.IN_PROGRESS.name());
+
+        service.remove(id);
+        service.applyPosition(id, position(STOP_1, 1000));
+
+        assertNull(service.markWaypointReached(id, 0));
+        assertNull(service.edit(input(id, threeStops())));
+        assertNull(service.cancel(id));
+        assertNull(service.regenerateToken(id));
+        verify(connectionManager, never()).updateTask(any(), any(Task.class));
+    }
+
+    @Test
+    void publishFailureDoesNotFailSavedWrite() throws Exception {
+        long id = insertTask(TaskStatus.PENDING.name());
+        doThrow(new RuntimeException("socket down")).when(connectionManager).updateTask(any(), any(Task.class));
+
+        Task task = service.start(id);
+
+        assertEquals(TaskStatus.IN_PROGRESS.name(), task.getStatus());
+        assertEquals(TaskStatus.IN_PROGRESS.name(), load(id).getStatus());
     }
 
 }

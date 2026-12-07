@@ -17,7 +17,6 @@ import org.apache.velocity.tools.generic.EscapeTool;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.traccar.model.Device;
 import org.traccar.model.Event;
 
@@ -88,16 +87,17 @@ class TaskNotificationTemplatesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"en", "id"})
-    void missingWaypointLabelFallsBackToNumberedStop(String language) {
+    @CsvSource({
+            "en, reached stop 2 of, Stop: 2<br>",
+            "id, mencapai titik 2 pada, Titik: 2<br>"})
+    void missingWaypointLabelFallsBackToStopNumber(String language, String digest, String body) {
         Event event = event(Event.TYPE_TASK_WAYPOINT_REACHED);
         event.removeAttribute("waypointLabel");
 
         Rendered rendered = render(language, event);
 
-        String expected = "en".equals(language) ? "Stop 2" : "Titik 2";
-        assertTrue(rendered.digest().contains(expected), rendered.digest());
-        assertTrue(rendered.body().contains(expected), rendered.body());
+        assertTrue(rendered.digest().contains(digest), rendered.digest());
+        assertTrue(rendered.body().contains(body), rendered.body());
     }
 
     @ParameterizedTest

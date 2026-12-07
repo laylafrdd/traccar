@@ -2,9 +2,7 @@ package org.traccar.task;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,7 +54,7 @@ public class TaskService {
         }
     }
 
-    public static void validateTransition(String from, String to) {
+    private static void validateTransition(String from, String to) {
         if ((TaskStatus.PENDING.name().equals(from)
                 && Set.of(TaskStatus.IN_PROGRESS.name(), TaskStatus.CANCELLED.name()).contains(to))
                 || (TaskStatus.IN_PROGRESS.name().equals(from)
@@ -80,22 +78,39 @@ public class TaskService {
         task.setDriverToken(TaskTokens.generate());
     }
 
-    public Set<Long> findUserIds(long taskId) throws StorageException {
+    private Set<Long> findUserIds(long taskId) throws StorageException {
         return storage.getPermissions(User.class, 0, Task.class, taskId).stream()
                 .map(Permission::getOwnerId)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    public void publish(Task task) throws StorageException {
-        connectionManager.updateTask(findUserIds(task.getId()), task);
-    }
-
-    public void publishRemoval(long taskId, Set<Long> userIds) {
-        connectionManager.removeTask(userIds, taskId);
+    /** Pushes the task to its linked users; the write is already saved, so a failure is only logged. */
+    public void publish(Task task) {
+        try {
+            connectionManager.updateTask(findUserIds(task.getId()), task);
+        } catch (StorageException | RuntimeException e) {
+            LOGGER.warn("Failed to publish task update", e);
+        }
     }
 
     public Task start(long id) throws StorageException {
         return transition(id, TaskStatus.IN_PROGRESS, false);
+    }
+
+    /**
+     * Deletes the task under its lock, so any later locked writer re-reads nothing and publishes nothing. Recipients
+     * are captured before the delete cascades their links away.
+     */
+    public void remove(long id) throws StorageException {
+        synchronized (lockFor(id)) {
+            Set<Long> userIds = findUserIds(id);
+            storage.removeObject(Task.class, new Request(new Condition.Equals("id", id)));
+            try {
+                connectionManager.removeTask(userIds, id);
+            } catch (RuntimeException e) {
+                LOGGER.warn("Failed to publish task removal", e);
+            }
+        }
     }
 
     public Task complete(long id) throws StorageException {
@@ -281,16 +296,17 @@ public class TaskService {
         return event;
     }
 
-    /** Hands events to notifications outside the lock; a failure here never undoes the state change. */
+    /**
+     * Hands events to notifications outside the lock, one at a time so a failed event never drops a later one; a
+     * failure here never undoes the state change.
+     */
     private void raise(List<Event> events, Position position) {
-        Map<Event, Position> map = new LinkedHashMap<>();
         for (Event event : events) {
-            map.put(event, position);
-        }
-        try {
-            notificationManager.updateEvents(map);
-        } catch (RuntimeException e) {
-            LOGGER.warn("Failed to raise task events", e);
+            try {
+                notificationManager.updateEvents(Collections.singletonMap(event, position));
+            } catch (RuntimeException e) {
+                LOGGER.warn("Failed to raise task event {}", event.getType(), e);
+            }
         }
     }
 

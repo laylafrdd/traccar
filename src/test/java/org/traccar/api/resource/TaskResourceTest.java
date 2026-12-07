@@ -68,4 +68,13 @@ class TaskResourceTest {
         verify(taskService, never()).prepareNew(any(Task.class), anyLong());
     }
 
+    @Test
+    void removeWithoutPermissionIsRejectedBeforeAnyWork() throws Exception {
+        doThrow(new SecurityException("Denied")).when(permissionsService).checkPermission(Task.class, 7, 3);
+
+        assertThrows(SecurityException.class, () -> resource.remove(3));
+
+        verifyNoInteractions(taskService);
+    }
+
 }

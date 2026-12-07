@@ -1,5 +1,7 @@
 package org.traccar.api.resource;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.traccar.model.Task;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
@@ -26,6 +28,8 @@ import jakarta.ws.rs.core.Response;
 @Produces(MediaType.APPLICATION_JSON)
 public class TaskLinkResource {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TaskLinkResource.class);
+
     private static final String NO_STORE = "no-store";
 
     private final Storage storage;
@@ -38,16 +42,22 @@ public class TaskLinkResource {
     @PermitAll
     @GET
     @Path("{token}")
-    public Response get(@PathParam("token") String token) throws StorageException {
+    public Response get(@PathParam("token") String token) {
         if (!TaskTokens.isWellFormed(token)) {
             return notFound();
         }
-        Task task = storage.getObject(Task.class, new Request(
-                new Columns.All(), new Condition.Equals("driverToken", token)));
-        if (task == null) {
+        try {
+            Task task = storage.getObject(Task.class, new Request(
+                    new Columns.All(), new Condition.Equals("driverToken", token)));
+            if (task == null) {
+                return notFound();
+            }
+            return Response.ok(TaskLinkView.from(task)).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+        } catch (StorageException | RuntimeException e) {
+            // Only the type: storage messages can echo bound query parameters, which would include the token.
+            LOGGER.warn("Task link lookup failed: {}", e.getClass().getName());
             return notFound();
         }
-        return Response.ok(TaskLinkView.from(task)).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
     }
 
     private static Response notFound() {

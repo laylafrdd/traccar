@@ -2,7 +2,7 @@
 #set($taskName = $event.getString('taskName'))
 #set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
 #set($stopNumber = $event.getInteger('waypointNumber'))
-#set($stopLabel = $event.getString('waypointLabel', "Stop $stopNumber"))
+#set($stopLabel = $event.getString('waypointLabel', "$stopNumber"))
 #set($digest = "$device.name reached stop $stopLabel of task $taskName at $time")
 <!DOCTYPE html>
 <html>

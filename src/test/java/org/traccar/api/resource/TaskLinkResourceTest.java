@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.traccar.model.Task;
 import org.traccar.model.Task.TaskStatus;
 import org.traccar.storage.DatabaseStorage;
+import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
 import org.traccar.storage.query.Condition;
@@ -173,6 +178,19 @@ class TaskLinkResourceTest {
             assertFalse(stop.has("note"));
         });
         assertEquals(List.of(false, false), reachedFlags(json));
+    }
+
+    @Test
+    void storageFailureIsNotFound() throws Exception {
+        Storage failing = mock(Storage.class);
+        when(failing.getObject(eq(Task.class), any(Request.class))).thenThrow(new StorageException("down"));
+
+        assertNotFound(new TaskLinkResource(failing).get(TaskTokens.generate()));
+    }
+
+    @Test
+    void undecodableStoredWaypointsAreNotFound() throws Exception {
+        assertNotFound(resource.get(addTask(TaskStatus.PENDING, "not json", null)));
     }
 
 }

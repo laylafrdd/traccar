@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
@@ -121,8 +123,10 @@ class TaskEventsTest {
     @SuppressWarnings("unchecked")
     private Map<Event, Position> raised() {
         ArgumentCaptor<Map<Event, Position>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(notificationManager).updateEvents(captor.capture());
-        return captor.getValue();
+        verify(notificationManager, atLeastOnce()).updateEvents(captor.capture());
+        Map<Event, Position> events = new LinkedHashMap<>();
+        captor.getAllValues().forEach(events::putAll);
+        return events;
     }
 
     private static List<String> types(Map<Event, Position> events) {
@@ -263,6 +267,33 @@ class TaskEventsTest {
 
         assertEquals(TaskStatus.IN_PROGRESS.name(), task.getStatus());
         assertEquals(TaskStatus.IN_PROGRESS.name(), load(id).getStatus());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void failedReachedEventStillRaisesCompleted() throws Exception {
+        doThrow(new RuntimeException("boom")).doNothing().when(notificationManager).updateEvents(any());
+        long id = insertTask(TaskStatus.IN_PROGRESS.name(), stop(STOP_1, "Only"));
+
+        service.markWaypointReached(id, 0);
+
+        ArgumentCaptor<Map<Event, Position>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(notificationManager, times(2)).updateEvents(captor.capture());
+        assertEquals(List.of(List.of(Event.TYPE_TASK_WAYPOINT_REACHED), List.of(Event.TYPE_TASK_COMPLETED)),
+                captor.getAllValues().stream().map(TaskEventsTest::types).toList());
+        assertEquals(TaskStatus.COMPLETED.name(), load(id).getStatus());
+    }
+
+    @Test
+    void publishFailureStillRaisesEvent() throws Exception {
+        ConnectionManager connectionManager = mock(ConnectionManager.class);
+        doThrow(new RuntimeException("socket down")).when(connectionManager).updateTask(any(), any(Task.class));
+        service = new TaskService(storage, connectionManager, notificationManager);
+        long id = twoStopTask(TaskStatus.PENDING.name());
+
+        service.start(id);
+
+        assertEquals(List.of(Event.TYPE_TASK_STARTED), types(raised()));
     }
 
 }

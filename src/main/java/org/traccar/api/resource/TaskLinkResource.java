@@ -53,8 +53,12 @@ public class TaskLinkResource {
                 return notFound();
             }
             return Response.ok(TaskLinkView.from(task)).header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
-        } catch (StorageException | RuntimeException e) {
+        } catch (StorageException e) {
             // Only the type: storage messages can echo bound query parameters, which would include the token.
+            LOGGER.warn("Task link lookup failed: {}", e.getClass().getName());
+            return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+        } catch (RuntimeException e) {
             LOGGER.warn("Task link lookup failed: {}", e.getClass().getName());
             return notFound();
         }

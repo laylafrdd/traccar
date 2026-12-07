@@ -181,11 +181,15 @@ class TaskLinkResourceTest {
     }
 
     @Test
-    void storageFailureIsNotFound() throws Exception {
+    void storageFailureIsServiceUnavailable() throws Exception {
         Storage failing = mock(Storage.class);
         when(failing.getObject(eq(Task.class), any(Request.class))).thenThrow(new StorageException("down"));
 
-        assertNotFound(new TaskLinkResource(failing).get(TaskTokens.generate()));
+        Response response = new TaskLinkResource(failing).get(TaskTokens.generate());
+
+        assertEquals(503, response.getStatus());
+        assertFalse(response.hasEntity());
+        assertEquals("no-store", response.getHeaderString(HttpHeaders.CACHE_CONTROL));
     }
 
     @Test

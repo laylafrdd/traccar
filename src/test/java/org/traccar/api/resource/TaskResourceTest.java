@@ -1,5 +1,6 @@
 package org.traccar.api.resource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,9 +20,13 @@ import org.traccar.api.BaseResource;
 import org.traccar.api.security.PermissionsService;
 import org.traccar.api.security.UserPrincipal;
 import org.traccar.model.Device;
+import org.traccar.model.ObjectOperation;
 import org.traccar.model.Task;
+import org.traccar.helper.LogAction;
+import org.traccar.session.cache.CacheManager;
 import org.traccar.task.TaskService;
 
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 
 class TaskResourceTest {
@@ -75,6 +80,19 @@ class TaskResourceTest {
         assertThrows(SecurityException.class, () -> resource.remove(3));
 
         verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void removeWithPermissionDeletesAndInvalidatesCache() throws Exception {
+        CacheManager cacheManager = mock(CacheManager.class);
+        inject(resource, TaskResource.class, "cacheManager", cacheManager);
+        inject(resource, TaskResource.class, "actionLogger", mock(LogAction.class));
+
+        Response response = resource.remove(3);
+
+        verify(taskService).remove(3);
+        verify(cacheManager).invalidateObject(true, Task.class, 3, ObjectOperation.DELETE);
+        assertEquals(204, response.getStatus());
     }
 
 }

@@ -22,8 +22,20 @@ Read this before making changes or pulling upstream. The whole scheme only keeps
 Keep this list current — it is the definition of "our layer". As of the last upstream merge:
 
 - **New feature — tracker-proxy** (a Traccar-to-Traccar API client): `src/main/java/org/traccar/api/resource/tracker/` (whole package) + tests in `src/test/java/org/traccar/api/resource/tracker/`
-- **New feature — tasks:** `src/main/java/org/traccar/model/Task.java`, `src/main/java/org/traccar/api/resource/TaskResource.java`, and the schema migration `schema/changelog-7.0.xml` (creates `tc_tasks` + `tc_user_task`, registered in `schema/changelog-master.xml`)
-- **Modified upstream file (the ONLY Java one):** `src/main/java/org/traccar/config/Keys.java` — appends 3 config keys (`tracker.proxy.baseUrl`, `tracker.proxy.username`, `tracker.proxy.password`)
+- **New feature — tasks (incl. driver links):**
+  - `src/main/java/org/traccar/model/Task.java`
+  - `src/main/java/org/traccar/api/resource/TaskResource.java` (authenticated CRUD + lifecycle) and `src/main/java/org/traccar/api/resource/TaskLinkResource.java` (public `@PermitAll` `GET /api/tasklinks/{token}` driver view)
+  - package `src/main/java/org/traccar/task/` (`TaskService`, `TaskProgressManager`, `TaskWaypoints`, `TaskTokens`, `TaskLinkView`)
+  - schema migrations `schema/changelog-7.0.xml` (creates `tc_tasks` + `tc_user_task`) and `schema/changelog-pst-task-driver.xml` (CLOB waypoint columns + unique `drivertoken`), both registered in `schema/changelog-master.xml`
+  - notification templates `templates/notifications/{en,id}/task*.vm`
+  - tests in `src/test/java/org/traccar/task/` and `src/test/java/org/traccar/api/resource/Task*Test.java`
+- **Modified upstream Java files** (the only ones — keep edits minimal and additive):
+  - `src/main/java/org/traccar/config/Keys.java` — appends 3 config keys (`tracker.proxy.baseUrl`, `tracker.proxy.username`, `tracker.proxy.password`)
+  - `src/main/java/org/traccar/model/Event.java` — 4 task event type constants
+  - `src/main/java/org/traccar/ProcessingHandler.java` — task progress hook (`TaskProgressManager`)
+  - `src/main/java/org/traccar/session/ConnectionManager.java` — task push/remove to user sockets
+  - `src/main/java/org/traccar/api/AsyncSocket.java` — `tasks` / `removedTasks` socket message keys
+- **Modified upstream non-Java file:** `schema/changelog-master.xml` — includes for the PST changelogs
 - **Dev tooling:** `tools/seed-dummy-data.sh` (seeds an admin + devices + positions into a local H2 run)
 
 **Note — the layer is not only `src/`.** PST customizations also live in `schema/` (Liquibase changelogs), `schema/changelog-master.xml` (the include list), and `tools/`. Any parity check between a PST deployment and this branch must cover the **whole tree**, not just `src/`.

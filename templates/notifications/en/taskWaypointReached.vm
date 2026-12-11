@@ -1,0 +1,18 @@
+#set($subject = "$esc.html($device.name): task stop reached")
+#set($taskName = $event.getString('taskName'))
+#set($time = $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone))
+#set($stopNumber = $event.getInteger('waypointNumber'))
+#set($stopLabel = $event.getString('waypointLabel', "$stopNumber"))
+#set($digest = "$device.name reached stop $stopLabel of task $taskName")
+<!DOCTYPE html>
+<html>
+<body>
+Device: $esc.html($device.name)<br>
+Task: $esc.html($taskName)<br>
+Stop: $esc.html($stopLabel)<br>
+Time: $time<br>
+<a href="$webUrl/tasks">Open tasks</a><br>
+<br>
+<a href="$webUrl/settings/notifications?token=$token">Unsubscribe</a>
+</body>
+</html>

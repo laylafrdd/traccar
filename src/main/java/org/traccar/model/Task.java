@@ -117,4 +117,14 @@ public class Task extends BaseModel {
         this.reachRadius = reachRadius;
     }
 
+    private String driverToken;
+
+    public String getDriverToken() {
+        return driverToken;
+    }
+
+    public void setDriverToken(String driverToken) {
+        this.driverToken = driverToken;
+    }
+
 }

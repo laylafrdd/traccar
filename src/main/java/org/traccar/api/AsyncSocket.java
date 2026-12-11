@@ -47,6 +47,7 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
     private static final String KEY_EVENTS = "events";
     private static final String KEY_LOGS = "logs";
     private static final String KEY_TASKS = "tasks";
+    private static final String KEY_REMOVED_TASKS = "removedTasks";
 
     private final ObjectMapper objectMapper;
     private final ConnectionManager connectionManager;
@@ -132,6 +133,11 @@ public class AsyncSocket implements Session.Listener.AutoDemanding, ConnectionMa
     @Override
     public void onUpdateTask(Task task) {
         sendData(Map.of(KEY_TASKS, List.of(task)));
+    }
+
+    @Override
+    public void onRemoveTask(long taskId) {
+        sendData(Map.of(KEY_REMOVED_TASKS, List.of(taskId)));
     }
 
     private void sendData(Map<String, Collection<?>> data) {

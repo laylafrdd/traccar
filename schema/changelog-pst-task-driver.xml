@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-pst-task-driver">
+
+  <!-- PST: task stops with labels/notes need more than VARCHAR(4000); works for hand-created tc_tasks too -->
+  <changeSet author="pst" id="pst-task-driver-waypoints-clob">
+    <modifyDataType tableName="tc_tasks" columnName="waypoints" newDataType="CLOB" />
+    <modifyDataType tableName="tc_tasks" columnName="waypointstatus" newDataType="CLOB" />
+  </changeSet>
+
+  <changeSet author="pst" id="pst-task-driver-token">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <columnExists tableName="tc_tasks" columnName="drivertoken" />
+      </not>
+    </preConditions>
+    <addColumn tableName="tc_tasks">
+      <column name="drivertoken" type="VARCHAR(64)" />
+    </addColumn>
+  </changeSet>
+
+  <changeSet author="pst" id="pst-task-driver-token-index" dbms="!mssql">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="tc_tasks" indexName="idx_tasks_drivertoken" />
+      </not>
+    </preConditions>
+    <createIndex tableName="tc_tasks" indexName="idx_tasks_drivertoken" unique="true">
+      <column name="drivertoken" />
+    </createIndex>
+  </changeSet>
+
+</databaseChangeLog>
